@@ -1,0 +1,16 @@
+# Build output
+/target/
+/artifacts/
+**/obj/
+**/bin/
+**/x64/
+**/ARM64/
+**/Generated Files/
+**/packages/
+.vs/
+
+# Local user files
+*.user
+*.suo
+*.pfx
+*.log

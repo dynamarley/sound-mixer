@@ -1,0 +1,10 @@
+[workspace]
+members = ["native/rust-core"]
+resolver = "2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = "z"
+strip = "symbols"
+panic = "abort"

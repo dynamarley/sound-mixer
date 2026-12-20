@@ -1,0 +1,3 @@
+<Application x:Class="SoundDeck.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Application.Resources><ResourceDictionary><ResourceDictionary.ThemeDictionaries><ResourceDictionary x:Key="Light"><SolidColorBrush x:Key="WindowBackground">#FFF7F7F7</SolidColorBrush></ResourceDictionary><ResourceDictionary x:Key="Dark"><SolidColorBrush x:Key="WindowBackground">#FF202020</SolidColorBrush></ResourceDictionary></ResourceDictionary.ThemeDictionaries></ResourceDictionary></Application.Resources>
+</Application>
