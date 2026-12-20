@@ -1,26 +1,45 @@
 [CmdletBinding()]
-param([ValidateSet('Release','Debug')][string]$Configuration='Release')
-$ErrorActionPreference='Stop'
-$root=Resolve-Path (Join-Path $PSScriptRoot '..')
-$rust=Join-Path $root 'native\rust-core'
-$out=Join-Path $root "artifacts\$Configuration"
-New-Item -ItemType Directory -Force $out | Out-Null
-cargo build --manifest-path (Join-Path $rust 'Cargo.toml') --release
-$dll=Join-Path $root 'target\release\sounddeck_core.dll'
-if(!(Test-Path $dll)){ throw "Rust cdylib was not produced: $dll" }
-Copy-Item $dll $out -Force
-Copy-Item (Join-Path $root 'target\release\sounddeck_core.dll.lib') (Join-Path $root 'target\release\sounddeck_core.dll.lib') -Force -ErrorAction SilentlyContinue
-$solution=Join-Path $root 'native\winui-shell\SoundDeck.vcxproj'
-$vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-$msbuild=$null
-if(Test-Path $vswhere){$installation=& $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath;if($installation){$candidate=Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe';if(Test-Path $candidate){$msbuild=$candidate}}}
-if(!$msbuild){$command=Get-Command msbuild -ErrorAction SilentlyContinue;if($command){$msbuild=$command.Source}}
-if(!$msbuild){throw "MSBuild is required for the WinUI shell. Install Visual Studio Build Tools 2022 with Workload VCTools and Windows 11 SDK, then rerun this script."}
-& $msbuild $solution /p:Configuration=$Configuration /p:Platform=x64 /m
-if($LASTEXITCODE -ne 0 -and !(Test-Path (Join-Path $out 'x64\SoundDeck.exe'))){throw "WinUI x64 build failed with exit code $LASTEXITCODE"}
-if(Test-Path (Join-Path $out 'x64\SoundDeck.exe')){Copy-Item $dll (Join-Path $out 'x64\sounddeck_core.dll') -Force}
-$runtimeNative=Join-Path $env:USERPROFILE '.nuget\packages\microsoft.windowsappsdk\1.5.240311000\runtimes\win10-x64\native'
-if(Test-Path $runtimeNative){Copy-Item (Join-Path $runtimeNative '*.dll') (Join-Path $out 'x64') -Force -ErrorAction SilentlyContinue}
-$armToolset=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\arm64\cl.exe'
-if(Test-Path $armToolset){& $msbuild $solution /p:Configuration=$Configuration /p:Platform=ARM64 /m;if($LASTEXITCODE -ne 0 -and !(Test-Path (Join-Path $out 'ARM64\SoundDeck.exe'))){throw "WinUI ARM64 build failed with exit code $LASTEXITCODE"};if(Test-Path (Join-Path $out 'ARM64\SoundDeck.exe')){Copy-Item $dll (Join-Path $out 'ARM64\sounddeck_core.dll') -Force}}else{Write-Warning 'ARM64 MSVC toolset is not installed; x64 build artifacts were produced.'}
-Write-Host "MSIX inputs are in $out. Sign/package with MakeAppx and the Store certificate in the publishing pipeline."
+param(
+  [string[]]$Architectures = @('x64','x86','arm64'),
+  [string]$Version,
+  [switch]$Install
+)
+# Release build for every architecture: Rust engine (cdylib) + WinUI shell, then
+# one MSIX per architecture and a combined .msixbundle in artifacts\.
+$ErrorActionPreference = 'Stop'
+# Accept both -Architectures x64,arm64 and "x64,arm64" (powershell -File passes one string).
+$Architectures = @($Architectures -split '[,; ]+' | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() })
+foreach ($a in $Architectures) { if ($a -notin 'x64','x86','arm64') { throw "Unknown architecture '$a' (use x64, x86, arm64)" } }
+$root = Resolve-Path (Join-Path $PSScriptRoot '..')
+$rustTargets = @{ x64 = 'x86_64-pc-windows-msvc'; x86 = 'i686-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }
+$platforms = @{ x64 = 'x64'; x86 = 'Win32'; arm64 = 'ARM64' }
+$outDirs = @{ x64 = 'x64'; x86 = 'x86'; arm64 = 'ARM64' }
+
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$msbuild = $null
+if (Test-Path $vswhere) {
+  $installation = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath
+  if ($installation) { $msbuild = Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe' }
+}
+if (-not $msbuild -or -not (Test-Path $msbuild)) { throw 'MSBuild not found. Install Visual Studio 2022 Build Tools (C++ workload, Windows 11 SDK, ARM64 tools).' }
+
+cargo test --manifest-path (Join-Path $root 'native\rust-core\Cargo.toml') --quiet
+if ($LASTEXITCODE -ne 0) { throw 'Rust unit tests failed.' }
+
+foreach ($arch in $Architectures) {
+  $target = $rustTargets[$arch]
+  rustup target add $target | Out-Null
+  cargo build --manifest-path (Join-Path $root 'native\rust-core\Cargo.toml') --release --target $target
+  if ($LASTEXITCODE -ne 0) { throw "Rust build failed for $target" }
+
+  # MSB4062 (AppxPackage task missing in Build Tools) is expected: packaging is done by package-msix.ps1.
+  & $msbuild (Join-Path $root 'native\winui-shell\SoundDeck.vcxproj') /restore /nodeReuse:false /m /v:m `
+    /p:Configuration=Release /p:Platform=$($platforms[$arch])
+  $exe = Join-Path $root "artifacts\Release\$($outDirs[$arch])\SoundDeck.exe"
+  if (-not (Test-Path $exe) -or (Get-Item $exe).LastWriteTime -lt (Get-Date).AddMinutes(-30)) { throw "WinUI build failed for $arch" }
+}
+
+$params = @{ Architectures = $Architectures; Bundle = $true }
+if ($Version) { $params.Version = $Version }
+if ($Install) { $params.Install = $true }
+& (Join-Path $PSScriptRoot 'package-msix.ps1') @params

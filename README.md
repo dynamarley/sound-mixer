@@ -21,18 +21,20 @@ The interface follows the Windows display language: Turkish on Turkish Windows, 
 /tools                  icon generator and local test helpers
 ```
 
-## Build and install
+## Install from a release
 
-You need Visual Studio 2022 Build Tools with C++ and the Windows 11 SDK, Windows App SDK 1.5, and stable Rust.
+Download `SoundMixer-<version>-setup.zip` from the [Releases](https://github.com/dynamarley/sound-mixer/releases) page, extract it and run `Install.cmd`. The script trusts the signing certificate (one admin prompt) and installs the Windows App Runtime 1.5 and VCLibs from Microsoft if they are missing. Then it installs the `.msixbundle`. Windows picks the right package for x64, x86 (32 bit) or ARM64 automatically.
+
+## Build
+
+You need Visual Studio 2022 Build Tools with the C++ workload, the ARM64 build tools and the Windows 11 SDK. You also need stable Rust.
 
 ```powershell
-cargo test --manifest-path native/rust-core/Cargo.toml
-cargo build --release --manifest-path native/rust-core/Cargo.toml
-MSBuild native\winui-shell\SoundDeck.vcxproj /p:Configuration=Release /p:Platform=x64
-powershell -ExecutionPolicy Bypass -File packaging\package-msix.ps1 -Install
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1            # x64, x86, arm64 + bundle
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Architectures x64 -Install
 ```
 
-`package-msix.ps1` stages the exe, the Rust DLL and the assets, and builds `resources.pri`. It then packs and signs the MSIX. With `-Install` it also installs and starts the app. Raise `Version` in `Package.appxmanifest` before every reinstall; Windows ignores a package with the same version. `packaging/build-release.ps1` builds both x64 and ARM64.
+`build-release.ps1` runs the Rust unit tests and builds the Rust engine for each target. Then it builds the WinUI shell (`x64`, `Win32`, `ARM64`) and calls `package-msix.ps1`. That script writes `artifacts\SoundDeck-<version>-<arch>.msix` and `artifacts\SoundDeck-<version>.msixbundle`. Raise `Version` in `Package.appxmanifest` before every reinstall; Windows ignores a package with the same version.
 
 The package identity and exe name are still `SoundDeck`, so settings and the tray position carry over between versions. Settings are stored under `%LOCALAPPDATA%\SoundDeck`.
 
