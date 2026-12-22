@@ -10,12 +10,20 @@
   <Grid Padding="16,10,8,2">
     <TextBlock Text="@@PanelTitle@@" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
+      <!-- Shown only when a newer release exists -->
+      <Button x:Name="UpdateButton" Height="28" Padding="10,0,12,0" Margin="0,0,4,0" CornerRadius="14" Visibility="Collapsed"
+              VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <FontIcon Glyph="&#xE896;" FontSize="12"/>
+          <TextBlock x:Name="UpdateText" Text="@@Update@@" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
       <Button x:Name="SettingsButton" Width="36" Height="32" Padding="0" Background="Transparent" BorderThickness="0"
               AutomationProperties.Name="@@OpenSoundSettings@@" ToolTipService.ToolTip="@@SoundSettings@@">
         <FontIcon Glyph="&#xE713;" FontSize="14"/>
       </Button>
       <Button x:Name="CloseButton" Width="36" Height="32" Padding="0" Background="Transparent" BorderThickness="0"
-              AutomationProperties.Name="Paneli kapat" ToolTipService.ToolTip="Kapat (Esc)">
+              AutomationProperties.Name="@@ClosePanel@@" ToolTipService.ToolTip="@@Close@@">
         <FontIcon Glyph="&#xE711;" FontSize="12"/>
       </Button>
     </StackPanel>
@@ -99,7 +107,7 @@
         <ColumnDefinition Width="34"/>
       </Grid.ColumnDefinitions>
       <Button x:Name="MasterMute" Width="36" Height="32" Padding="0" Background="Transparent" BorderThickness="0"
-              VerticalAlignment="Center" AutomationProperties.Name="Ana sesi kapat">
+              VerticalAlignment="Center" AutomationProperties.Name="@@MuteMaster@@">
         <FontIcon x:Name="MasterGlyph" Glyph="&#xE995;" FontSize="16"/>
       </Button>
       <Slider x:Name="MasterSlider" Grid.Column="1" Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1"

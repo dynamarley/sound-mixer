@@ -1,8 +1,9 @@
-﻿#pragma once
+#pragma once
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include "MainWindow.g.h"
 #include "AudioEngineBridge.h"
 #include "MediaSession.h"
+#include "UpdateService.h"
 #include <functional>
 #include <unordered_map>
 
@@ -42,6 +43,7 @@ private:
     void UpdateMaster(::SoundDeck::Device const* device);
     void UpdateMasterVisuals();
     void RenderMedia();
+    void RenderUpdate();
     winrt::fire_and_forget LoadThumbnail(winrt::Windows::Storage::Streams::IRandomAccessStreamReference reference, uint64_t generation);
     void ShowDeviceMenu();
 
@@ -86,6 +88,9 @@ private:
     Microsoft::UI::Xaml::Controls::FontIcon m_mediaPlayGlyph{nullptr};
     Microsoft::UI::Xaml::Controls::Button m_mediaNext{nullptr};
     std::shared_ptr<::SoundDeck::MediaSession> m_media;
+    std::shared_ptr<::SoundDeck::UpdateService> m_update;
+    Microsoft::UI::Xaml::Controls::Button m_updateButton{nullptr};
+    Microsoft::UI::Xaml::Controls::TextBlock m_updateText{nullptr};
     std::wstring m_mediaAppId;
     std::wstring m_mediaTrack;
     uint64_t m_thumbGeneration{};

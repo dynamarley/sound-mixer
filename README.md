@@ -6,7 +6,7 @@ Sound Mixer is a lightweight per-app volume mixer for Windows 11. It lives in th
 - the output device picker and the master volume;
 - one card per app that plays sound (Discord, Spotify, Chrome, Edge, games and others), each with its icon, a volume slider and a mute button.
 
-The audio engine is written in Rust (`cdylib`) on top of Windows Core Audio. The shell is WinUI 3 with C++/WinRT. The app needs no administrator rights, service, network access, telemetry or account.
+The audio engine is written in Rust (`cdylib`) on top of Windows Core Audio. The shell is WinUI 3 with C++/WinRT. The app needs no administrator rights, service, telemetry or account. Its only network access is the update check described below.
 
 The interface follows the Windows display language: Turkish on Turkish Windows, English everywhere else. All UI strings are in `native/winui-shell/Localization.cpp`. The app name and Store description are in `native/winui-shell/Strings/<language>/Resources.resw`.
 
@@ -40,8 +40,11 @@ The package identity and exe name are still `SoundDeck`, so settings and the tra
 
 ## Notes
 
+- The app registers itself as a Windows startup app when it is installed (`windows.startupTask` in the manifest). Turn it off in Settings > Apps > Startup or in Task Manager; the app keeps that choice.
+- The app asks the GitHub API for the latest release at launch and when the panel opens, at most every six hours. If a newer version exists, an **Update** button appears in the panel header. Clicking it downloads the `.msixbundle`, installs it and restarts the app. Without a connection nothing is shown. Copies installed from the Microsoft Store skip this check because the Store updates them.
+- To publish an update, create a GitHub release with the tag `v<version>` and attach the `.msixbundle`, signed with the same certificate.
 - The app starts hidden in the tray. A second launch, for example from the Start menu, opens the panel.
-- Windows decides whether a tray icon is shown or kept in the overflow menu. `tools/keep-tray-visible.ps1` keeps it visible after a local reinstall.
+- Windows decides whether a tray icon is shown or kept in the overflow menu. The icon has a fixed GUID, so the choice survives updates. `tools/keep-tray-visible.ps1` makes it visible after a local install.
 - Per-app output routing is not included because Windows has no public, Store-safe API for it. Switching the default output device uses `IPolicyConfig::SetDefaultEndpoint`, the same interface used by the Settings app and by Store mixers such as EarTrumpet.
 - `tools/make-icons.ps1` regenerates every app icon size and `SoundDeck.ico`.
 

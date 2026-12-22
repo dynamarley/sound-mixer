@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "MainWindow.xaml.h"
 #include "IconLoader.h"
 #include "Localization.h"
@@ -155,6 +155,9 @@ MainWindow::MainWindow()
     m_mediaPrevious.Click([this](auto&&, auto&&) { if (m_media) m_media->Previous(); });
     m_mediaPlayPause.Click([this](auto&&, auto&&) { if (m_media) m_media->TogglePlayPause(); });
     m_mediaNext.Click([this](auto&&, auto&&) { if (m_media) m_media->Next(); });
+    m_updateButton = Find<Button>(m_root, L"UpdateButton");
+    m_updateText = Find<TextBlock>(m_root, L"UpdateText");
+    m_updateButton.Click([this](auto&&, auto&&) { if (m_update) m_update->Install(); });
     Find<Button>(m_root, L"CloseButton").Click([this](auto&&, auto&&) { HidePanel(); });
     Find<Button>(m_root, L"SettingsButton").Click([this](auto&&, auto&&) {
         ShellExecuteW(nullptr, L"open", L"ms-settings:apps-volume", nullptr, nullptr, SW_SHOWNORMAL);
@@ -200,6 +203,8 @@ MainWindow::MainWindow()
     m_engine->Start();
     m_media = std::make_shared<::SoundDeck::MediaSession>(DispatcherQueue(), [this] { RenderMedia(); });
     m_media->Start();
+    m_update = std::make_shared<::SoundDeck::UpdateService>(DispatcherQueue(), [this] { RenderUpdate(); });
+    m_update->Check();
     Render();
 }
 
@@ -304,6 +309,8 @@ void MainWindow::ShowPanel()
     AppWindow().Show(true);
     Activate();
     SetForegroundWindow(m_hwnd);
+    if (m_update)
+        m_update->Check();
     if (!m_order.empty()) {
         auto it = m_cards.find(m_order.front());
         if (it != m_cards.end())
@@ -618,6 +625,26 @@ void MainWindow::RenderMedia()
         PlacePanel();
 }
 
+void MainWindow::RenderUpdate()
+{
+    if (!m_update)
+        return;
+    using ::SoundDeck::Text;
+    using ::SoundDeck::UpdateState;
+    const auto state = m_update->State();
+    m_updateButton.Visibility(state == UpdateState::None ? Visibility::Collapsed : Visibility::Visible);
+    if (state == UpdateState::None)
+        return;
+    const Text label = state == UpdateState::Installing ? Text::Updating
+        : state == UpdateState::Failed ? Text::UpdateRetry : Text::Update;
+    const std::wstring tip = state == UpdateState::Failed ? std::wstring{::SoundDeck::Tr(Text::UpdateFailed)}
+        : ::SoundDeck::Tr(Text::UpdateReady, m_update->Version());
+    m_updateText.Text(::SoundDeck::Tr(label));
+    m_updateButton.IsEnabled(state != UpdateState::Installing);
+    AutomationProperties::SetName(m_updateButton, ::SoundDeck::Tr(label));
+    ToolTipService::SetToolTip(m_updateButton, box_value(hstring{tip}));
+}
+
 fire_and_forget MainWindow::LoadThumbnail(Windows::Storage::Streams::IRandomAccessStreamReference reference, uint64_t generation)
 {
     auto strong = get_strong();
@@ -651,6 +678,10 @@ void MainWindow::Shutdown() noexcept
         SetWheelSink(false);
         DestroyWindow(m_wheelSink);
         m_wheelSink = nullptr;
+    }
+    if (m_update) {
+        m_update->Stop();
+        m_update.reset();
     }
     if (m_media) {
         m_media->Stop();

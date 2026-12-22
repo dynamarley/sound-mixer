@@ -1,5 +1,6 @@
-﻿#pragma once
+#pragma once
 #include <windows.h>
+#include <shellapi.h>
 #include <functional>
 #include <string>
 
@@ -18,6 +19,7 @@ public:
 
 private:
     static LRESULT CALLBACK HostProc(HWND, UINT, WPARAM, LPARAM);
+    NOTIFYICONDATAW IconData(UINT flags) const;
     bool RegisterIcon();
     void ShowMenu(POINT);
     void UpdateIcon();
@@ -26,6 +28,7 @@ private:
     HICON m_icon{};
     UINT m_taskbarCreated{};
     bool m_registered{};
+    bool m_useGuid{};
     bool m_v4{};
     HICON m_volumeIcon{};
     wchar_t m_glyph{};

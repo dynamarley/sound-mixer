@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "TrayService.h"
 #include "Localization.h"
 #include <windowsx.h>
@@ -10,6 +10,9 @@ namespace {
 constexpr UINT TrayMessage = WM_APP + 42;
 constexpr UINT ShowMessage = WM_APP + 43; // sent by a second launch
 constexpr UINT TrayId = 1;
+// Windows remembers "show on the taskbar" per icon. The GUID lets that choice
+// survive updates, which install to a new folder every time.
+constexpr GUID TrayGuid = {0x10be9d43, 0x0c8a, 0x4533, {0x90, 0x22, 0x4b, 0x49, 0xad, 0x55, 0x4c, 0x5c}};
 constexpr int AppIconResource = 101;
 constexpr wchar_t HostClass[] = L"SoundDeck.TrayHost";
 }
@@ -35,17 +38,39 @@ TrayService::TrayService(std::function<void()> toggle, std::function<void()> sho
     RegisterIcon();
 }
 
-bool TrayService::RegisterIcon()
+NOTIFYICONDATAW TrayService::IconData(UINT flags) const
 {
     NOTIFYICONDATAW data{};
     data.cbSize = sizeof(data);
     data.hWnd = m_host;
     data.uID = TrayId;
-    data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
-    data.uCallbackMessage = TrayMessage;
-    data.hIcon = m_icon;
-    wcscpy_s(data.szTip, AppName);
-    m_registered = Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
+    data.uFlags = flags;
+    if (m_useGuid) {
+        data.uFlags |= NIF_GUID;
+        data.guidItem = TrayGuid;
+    }
+    return data;
+}
+
+bool TrayService::RegisterIcon()
+{
+    NOTIFYICONDATAW data{};
+    m_registered = false;
+    for (const bool useGuid : {true, false}) {
+        m_useGuid = useGuid;
+        if (useGuid) {
+            // Remove an icon left behind by a process that was ended.
+            data = IconData(0);
+            Shell_NotifyIconW(NIM_DELETE, &data);
+        }
+        data = IconData(NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP);
+        data.uCallbackMessage = TrayMessage;
+        data.hIcon = m_icon;
+        wcscpy_s(data.szTip, AppName);
+        m_registered = Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
+        if (m_registered)
+            break; // Windows can refuse a GUID it ties to another path; then use the id only.
+    }
     if (m_registered) {
         data.uVersion = NOTIFYICON_VERSION_4;
         m_v4 = Shell_NotifyIconW(NIM_SETVERSION, &data) != FALSE;
@@ -128,7 +153,7 @@ void TrayService::SetVolume(bool muted, int percent, std::wstring const& device)
     const wchar_t glyph = muted ? L'\uE74F' : percent <= 0 ? L'\uE992' : percent < 34 ? L'\uE993'
                         : percent < 67 ? L'\uE994' : L'\uE995';
     std::wstring tip = device.empty() ? AppName : device;
-    tip += muted ? L": Sessiz" : L": %" + std::to_wstring(percent);
+    tip += L": " + (muted ? std::wstring{Tr(Text::Muted)} : Tr(Text::PercentValue, std::to_wstring(percent)));
     const bool light = TaskbarUsesLightTheme();
     if (glyph == m_glyph && light == m_lightTheme && tip == m_tip)
         return;
@@ -150,11 +175,7 @@ void TrayService::UpdateIcon()
 {
     if (!m_registered)
         return;
-    NOTIFYICONDATAW data{};
-    data.cbSize = sizeof(data);
-    data.hWnd = m_host;
-    data.uID = TrayId;
-    data.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+    NOTIFYICONDATAW data = IconData(NIF_ICON | NIF_TIP | NIF_SHOWTIP);
     data.hIcon = m_volumeIcon ? m_volumeIcon : m_icon;
     wcsncpy_s(data.szTip, m_tip.empty() ? AppName : m_tip.c_str(), _TRUNCATE);
     Shell_NotifyIconW(NIM_MODIFY, &data);
@@ -163,10 +184,7 @@ void TrayService::UpdateIcon()
 TrayService::~TrayService()
 {
     if (m_registered) {
-        NOTIFYICONDATAW data{};
-        data.cbSize = sizeof(data);
-        data.hWnd = m_host;
-        data.uID = TrayId;
+        NOTIFYICONDATAW data = IconData(0);
         Shell_NotifyIconW(NIM_DELETE, &data);
     }
     if (m_host) {
@@ -206,6 +224,15 @@ LRESULT CALLBACK TrayService::HostProc(HWND hwnd, UINT message, WPARAM wParam, L
                 self->m_volumeIcon = next;
             }
             self->UpdateIcon();
+        }
+        return 0;
+    }
+    if (message == WM_ENDSESSION && wParam) {
+        // Sign-out, or Windows is replacing the package during an update. Exit
+        // right away; otherwise Windows waits 30 seconds before ending the app.
+        if (self->m_exit) {
+            auto exit = self->m_exit;
+            exit();
         }
         return 0;
     }

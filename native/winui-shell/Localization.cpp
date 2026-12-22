@@ -41,6 +41,15 @@ constexpr std::array<Entry, static_cast<size_t>(Text::Count)> Table{{
     {L"Play", L"Play", L"Oynat"},
     {L"Pause", L"Pause", L"Duraklat"},
     {L"PlayPause", L"Play or pause", L"Oynat veya duraklat"},
+    {L"ClosePanel", L"Close panel", L"Paneli kapat"},
+    {L"Close", L"Close (Esc)", L"Kapat (Esc)"},
+    {L"Update", L"Update", L"Güncelle"},
+    {L"UpdateReady", L"Version {0} is ready to install", L"{0} sürümü yüklenmeye hazır"},
+    {L"Updating", L"Updating…", L"Güncelleniyor…"},
+    {L"UpdateRetry", L"Try again", L"Tekrar dene"},
+    {L"UpdateFailed", L"The update could not be installed", L"Güncelleme yüklenemedi"},
+    {L"Muted", L"Muted", L"Sessiz"},
+    {L"PercentValue", L"{0}%", L"%{0}"},
 }};
 
 bool IsTurkish(std::wstring_view tag)

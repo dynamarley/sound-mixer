@@ -36,6 +36,15 @@ enum class Text {
     Play,
     Pause,
     PlayPause,
+    ClosePanel,
+    Close,
+    Update,
+    UpdateReady,  // {0} = version
+    Updating,
+    UpdateRetry,
+    UpdateFailed,
+    Muted,
+    PercentValue, // {0} = number
     Count
 };
 

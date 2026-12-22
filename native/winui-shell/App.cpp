@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "App.xaml.h"
 #include "MainWindow.xaml.h"
+#include "UpdateService.h"
 
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
@@ -40,6 +41,7 @@ void App::OnLaunched(LaunchActivatedEventArgs const&)
         if (m_tray)
             m_tray->SetVolume(muted, percent, device);
     };
+    ::SoundDeck::EnsureStartupTask();
     // Start in the tray only; the panel opens from the tray icon or a second launch.
 }
 
